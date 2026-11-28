@@ -109,3 +109,25 @@ create policy "Allow delete user_progress"
   for delete
   to anon, authenticated
   using (true);
+
+  -- 1. Création de la table des sous-modules
+create table if not exists modules (
+                                       id uuid default gen_random_uuid() primary key,
+    theme_id int not null references themes(id) on delete cascade,
+    order_index int not null,
+    title text not null,
+    description text,
+    unique(theme_id, order_index)
+    );
+
+-- 2. Ajout de la liaison sur les mots existants (sans toucher aux IDs)
+alter table learning_items
+    add column if not exists module_id uuid references modules(id) on delete set null;
+
+create index if not exists idx_modules_theme_id on modules(theme_id);
+create index if not exists idx_learning_items_module_id on learning_items(module_id);
+
+-- 3. Sécurité RLS alignée sur le reste de la base
+alter table modules enable row level security;
+drop policy if exists "Allow all on modules" on modules;
+create policy "Allow all on modules" on modules for all using (true) with check (true);
